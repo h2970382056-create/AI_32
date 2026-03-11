@@ -1,0 +1,13 @@
+Project/Objects/
+Project/Listings/
+
+*.uvguix.*
+*.bak
+*.dep
+*.crf
+*.o
+*.d
+*.axf
+*.hex
+*.htm
+*.iex
