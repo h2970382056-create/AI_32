@@ -4,12 +4,14 @@
 #define LED_PWM_PERIOD_MS       4u
 #define LED_SWITCH_BLINK_MS     500u
 #define LED_BOOST_STEP_MS       500u
+#define LED_LOW_BAT_BLINK_MS    250u
 
 typedef enum
 {
     LED_MODE_NORMAL = 0,
     LED_MODE_SPEED_SWITCH,
     LED_MODE_BOOST_RUNNING,
+    LED_MODE_LOW_BATTERY,
     LED_MODE_CHARGE_RUNNING
 } led_mode_t;
 
@@ -25,6 +27,9 @@ static speed_level_t s_target_speed = SPEED_LOW;
 
 static uint16_t s_boost_timer_ms = 0u;
 static uint8_t s_boost_index = 0u;
+
+static uint16_t s_low_bat_timer_ms = 0u;
+static uint8_t s_low_bat_on = 1u;
 
 /* µÕµÁ∆Ωµ„¡¡ LED */
 static void Led_WritePin(uint16_t pin, uint8_t on)
@@ -160,6 +165,16 @@ void Led_ShowCharge(void)
     Led_SetLevel(LED_LEVEL_DIM, LED_LEVEL_DIM, LED_LEVEL_DIM);
 }
 
+void Led_ShowLowBattery(void)
+{
+    s_led_mode = LED_MODE_LOW_BATTERY;
+    s_low_bat_timer_ms = 0u;
+    s_low_bat_on = 1u;
+    s_led1_level = LED_LEVEL_FULL;
+    s_led2_level = LED_LEVEL_FULL;
+    s_led3_level = LED_LEVEL_FULL;
+}
+
 void Led_ShowSpeedPattern(speed_level_t speed)
 {
     s_led_mode = LED_MODE_NORMAL;
@@ -268,6 +283,31 @@ void Led_Task1ms(void)
                 s_led1_level = LED_LEVEL_DIM;
                 s_led2_level = LED_LEVEL_DIM;
                 s_led3_level = LED_LEVEL_FULL;
+            }
+            break;
+
+        case LED_MODE_LOW_BATTERY:
+            if (s_low_bat_timer_ms < LED_LOW_BAT_BLINK_MS)
+            {
+                s_low_bat_timer_ms++;
+            }
+            else
+            {
+                s_low_bat_timer_ms = 0u;
+                s_low_bat_on = (uint8_t)!s_low_bat_on;
+            }
+
+            if (s_low_bat_on != 0u)
+            {
+                s_led1_level = LED_LEVEL_FULL;
+                s_led2_level = LED_LEVEL_FULL;
+                s_led3_level = LED_LEVEL_FULL;
+            }
+            else
+            {
+                s_led1_level = LED_LEVEL_OFF;
+                s_led2_level = LED_LEVEL_OFF;
+                s_led3_level = LED_LEVEL_OFF;
             }
             break;
 

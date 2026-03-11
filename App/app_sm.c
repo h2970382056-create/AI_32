@@ -13,6 +13,7 @@ static void AppSm_OnEnterStandby(app_sm_t *sm);
 static void AppSm_OnEnterRun(app_sm_t *sm);
 static void AppSm_OnEnterPause(app_sm_t *sm);
 static void AppSm_OnEnterOverCurrent(app_sm_t *sm);
+static void AppSm_OnEnterLowBattery(app_sm_t *sm);
 static void AppSm_OnEnterCharge(app_sm_t *sm);
 
 static void AppSm_StateStop(app_sm_t *sm, key_event_t evt);
@@ -21,6 +22,7 @@ static void AppSm_StateStandby(app_sm_t *sm, key_event_t evt);
 static void AppSm_StateRun(app_sm_t *sm, key_event_t evt);
 static void AppSm_StatePause(app_sm_t *sm, key_event_t evt);
 static void AppSm_StateOverCurrent(app_sm_t *sm, key_event_t evt);
+static void AppSm_StateLowBattery(app_sm_t *sm, key_event_t evt);
 static void AppSm_StateCharge(app_sm_t *sm, key_event_t evt);
 
 static void AppSm_DoGlobalCheck(app_sm_t *sm);
@@ -82,6 +84,17 @@ static void AppSm_OnEnterOverCurrent(app_sm_t *sm)
     Led_ShowOverCurrent();
 }
 
+/* 进入低压报警状态 */
+static void AppSm_OnEnterLowBattery(app_sm_t *sm)
+{
+    sm->low_battery_timer_ms = 0u;
+    sm->low_battery_confirm_ms = 0u;
+    sm->over_current_confirm_ms = 0u;
+
+    Motor_Stop();
+    Led_ShowLowBattery();
+}
+
 /* 进入充电状态 */
 static void AppSm_OnEnterCharge(app_sm_t *sm)
 {
@@ -127,6 +140,10 @@ static void AppSm_ChangeState(app_sm_t *sm, app_state_t new_state)
             AppSm_OnEnterOverCurrent(sm);
             break;
 
+        case APP_STATE_LOW_BATTERY:
+            AppSm_OnEnterLowBattery(sm);
+            break;
+
         case APP_STATE_CHARGE:
             AppSm_OnEnterCharge(sm);
             break;
@@ -147,8 +164,13 @@ void AppSm_Init(app_sm_t *sm)
     sm->s3_force_fullspeed = 0u;
     sm->charge_online = 0u;
     sm->over_current = 0u;
+    sm->low_battery = 0u;
+    sm->low_battery_shutdown_lock = 0u;
 
+    sm->battery_mv = 0u;
+    sm->motor_current_adc = 0u;
     sm->reset_timeout_ms = 0u;
+    sm->low_battery_timer_ms = 0u;
     sm->standby_idle_ms = 0u;
     sm->cycle_timer_ms = 0u;
 
@@ -163,19 +185,91 @@ app_state_t AppSm_GetState(app_sm_t *sm)
     return sm->state;
 }
 
-/* 全局条件检查，优先处理充电和过流 */
+/* 全局条件检查，优先处理充电、低压和过流 */
 static void AppSm_DoGlobalCheck(app_sm_t *sm)
 {
     sm->charge_online = Bsp_IsChargeOnline();
-    sm->over_current = Bsp_IsOverCurrent();
+    sm->battery_mv = Bsp_GetBatteryMv();
+    sm->motor_current_adc = Bsp_GetMotorCurrentAdc();
+
+    if (sm->low_battery != 0u)
+    {
+        sm->low_battery_confirm_ms = 0u;
+        if (sm->battery_mv >= BATTERY_LOW_RECOVER_MV)
+        {
+            sm->low_battery = 0u;
+        }
+    }
+    else
+    {
+        if (sm->battery_mv <= BATTERY_LOW_THRESHOLD_MV)
+        {
+            if (sm->low_battery_confirm_ms < BATTERY_LOW_CONFIRM_MS)
+            {
+                sm->low_battery_confirm_ms++;
+            }
+            else
+            {
+                sm->low_battery = 1u;
+            }
+        }
+        else
+        {
+            sm->low_battery_confirm_ms = 0u;
+        }
+    }
+
+    if (sm->over_current != 0u)
+    {
+        sm->over_current_confirm_ms = 0u;
+        if (sm->motor_current_adc <= MOTOR_CURR_OCP_RECOVER)
+        {
+            sm->over_current = 0u;
+        }
+    }
+    else
+    {
+        if (sm->motor_current_adc >= MOTOR_CURR_OCP_THRESHOLD)
+        {
+            if (sm->over_current_confirm_ms < MOTOR_CURR_OCP_CONFIRM_MS)
+            {
+                sm->over_current_confirm_ms++;
+            }
+            else
+            {
+                sm->over_current = 1u;
+            }
+        }
+        else
+        {
+            sm->over_current_confirm_ms = 0u;
+        }
+    }
+
+    if ((sm->state == APP_STATE_CHARGE) && (sm->charge_online == 0u))
+    {
+        sm->low_battery_shutdown_lock = 1u;
+        AppSm_ChangeState(sm, APP_STATE_STOP);
+        return;
+    }
 
     if (sm->charge_online != 0u)
     {
+        sm->low_battery_shutdown_lock = 0u;
+
         if (sm->state != APP_STATE_CHARGE)
         {
             sm->prev_state = sm->state;
             AppSm_ChangeState(sm, APP_STATE_CHARGE);
         }
+        return;
+    }
+
+    if ((sm->low_battery != 0u) &&
+        (sm->low_battery_shutdown_lock == 0u) &&
+        (sm->state != APP_STATE_LOW_BATTERY))
+    {
+        AppSm_ChangeState(sm, APP_STATE_LOW_BATTERY);
         return;
     }
 
@@ -497,15 +591,27 @@ static void AppSm_StateOverCurrent(app_sm_t *sm, key_event_t evt)
     Led_ShowOverCurrent();
 }
 
+static void AppSm_StateLowBattery(app_sm_t *sm, key_event_t evt)
+{
+    (void)evt;
+
+    Motor_Stop();
+
+    if (sm->low_battery_timer_ms < LOW_BAT_SHUTDOWN_DELAY_MS)
+    {
+        sm->low_battery_timer_ms++;
+    }
+    else
+    {
+        sm->low_battery_shutdown_lock = 1u;
+        AppSm_ChangeState(sm, APP_STATE_STOP);
+    }
+}
+
 static void AppSm_StateCharge(app_sm_t *sm, key_event_t evt)
 {
     (void)sm;
     (void)evt;
-
-    if (Bsp_IsChargeOnline() == 0u)
-    {
-        AppSm_ChangeState(sm, APP_STATE_STOP);
-    }
 }
 
 void AppSm_Task(app_sm_t *sm)
@@ -539,6 +645,10 @@ void AppSm_Task(app_sm_t *sm)
 
         case APP_STATE_OVER_CURRENT:
             AppSm_StateOverCurrent(sm, evt);
+            break;
+
+        case APP_STATE_LOW_BATTERY:
+            AppSm_StateLowBattery(sm, evt);
             break;
 
         case APP_STATE_CHARGE:

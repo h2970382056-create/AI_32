@@ -12,6 +12,7 @@ typedef enum
     APP_STATE_RUN,
     APP_STATE_PAUSE,
     APP_STATE_OVER_CURRENT,
+    APP_STATE_LOW_BATTERY,
     APP_STATE_CHARGE
 } app_state_t;
 
@@ -55,8 +56,15 @@ typedef struct
     uint8_t s3_force_fullspeed;
     uint8_t charge_online;
     uint8_t over_current;
+    uint8_t low_battery;
+    uint8_t low_battery_shutdown_lock;
 
+    uint16_t battery_mv;
+    uint16_t motor_current_adc;
     uint16_t reset_timeout_ms;
+    uint16_t low_battery_timer_ms;
+    uint16_t low_battery_confirm_ms;
+    uint16_t over_current_confirm_ms;
     uint32_t standby_idle_ms;
     uint16_t cycle_timer_ms;
 

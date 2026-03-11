@@ -35,7 +35,7 @@
 #define HALL_PIN                     GPIO_Pin_9
 #define HALL_ACTIVE_LEVEL            Bit_RESET
 
-/* 充电与过流检测 */
+/* 充电检测 */
 #define CHARGE_DET_ENABLE            1
 #if CHARGE_DET_ENABLE
 #define CHARGE_GPIO                  GPIOA
@@ -44,13 +44,30 @@
 #define CHARGE_ACTIVE_LEVEL          Bit_RESET
 #endif
 
-#define OCP_DET_ENABLE               0
-#if OCP_DET_ENABLE
-#define OCP_GPIO                     GPIOB
-#define OCP_GPIO_CLK                 RCC_APB2Periph_GPIOB
-#define OCP_PIN                      GPIO_Pin_12
-#define OCP_ACTIVE_LEVEL             Bit_SET
-#endif
+/* ADC 采样输入 */
+#define BSP_ADC                      ADC1
+#define BSP_ADC_CLK                  RCC_APB2Periph_ADC1
+#define BSP_ADC_GPIO                 GPIOA
+#define BSP_ADC_GPIO_CLK             RCC_APB2Periph_GPIOA
+#define BSP_ADC_RCC_ADCCLK_DIV       RCC_PCLK2_Div6
+
+#define MOTOR_CURR_ADC_PIN           GPIO_Pin_1
+#define MOTOR_CURR_ADC_CHANNEL       ADC_Channel_1
+#define MOTOR_CURR_ADC_SAMPLES       8u
+#define MOTOR_CURR_ADC_FILTER_SHIFT  2u
+#define MOTOR_CURR_OCP_THRESHOLD     3000u
+#define MOTOR_CURR_OCP_RECOVER       2800u
+#define MOTOR_CURR_OCP_CONFIRM_MS    20u
+
+#define BATTERY_ADC_PIN              GPIO_Pin_5
+#define BATTERY_ADC_CHANNEL          ADC_Channel_5
+#define BATTERY_ADC_SAMPLES          8u
+#define BATTERY_ADC_FILTER_SHIFT     3u
+#define BATTERY_DIVIDER_NUM          2u
+#define BATTERY_DIVIDER_DEN          1u
+#define BATTERY_LOW_THRESHOLD_MV     6600u
+#define BATTERY_LOW_RECOVER_MV       6900u
+#define BATTERY_LOW_CONFIRM_MS       100u
 
 /* 按键时序参数 */
 #define KEY_FILTER_MS                20u
@@ -75,5 +92,6 @@
 /* 状态超时参数 */
 #define RESET_TIMEOUT_MS             10000u
 #define STANDBY_TIMEOUT_MS           300000u
+#define LOW_BAT_SHUTDOWN_DELAY_MS    3000u
 
 #endif

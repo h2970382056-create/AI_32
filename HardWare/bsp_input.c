@@ -1,4 +1,5 @@
 #include "bsp_input.h"
+#include "bsp_adc.h"
 #include "board_cfg.h"
 
 void Bsp_InputInit(void)
@@ -19,13 +20,7 @@ void Bsp_InputInit(void)
     GPIO_Init(CHARGE_GPIO, &gpio_init_structure);
 #endif
 
-#if OCP_DET_ENABLE
-    /* ¹ýÁ÷¼ì²âÊäÈë */
-    RCC_APB2PeriphClockCmd(OCP_GPIO_CLK, ENABLE);
-    gpio_init_structure.GPIO_Pin = OCP_PIN;
-    gpio_init_structure.GPIO_Mode = GPIO_Mode_IPU;
-    GPIO_Init(OCP_GPIO, &gpio_init_structure);
-#endif
+    Bsp_AdcInit();
 }
 
 uint8_t Bsp_IsHallTriggered(void)
@@ -44,9 +39,21 @@ uint8_t Bsp_IsChargeOnline(void)
 
 uint8_t Bsp_IsOverCurrent(void)
 {
-#if OCP_DET_ENABLE
-    return (GPIO_ReadInputDataBit(OCP_GPIO, OCP_PIN) == OCP_ACTIVE_LEVEL) ? 1u : 0u;
-#else
-    return 0u;
-#endif
+    return (Bsp_GetMotorCurrentAdc() >= MOTOR_CURR_OCP_THRESHOLD) ? 1u : 0u;
+}
+
+uint16_t Bsp_GetMotorCurrentAdc(void)
+{
+    return Bsp_AdcReadMotorCurrent();
+}
+
+uint16_t Bsp_GetBatteryAdc(void)
+{
+    return Bsp_AdcReadBattery();
+}
+
+uint16_t Bsp_GetBatteryMv(void)
+{
+    return Bsp_AdcReadBatteryMv();
+
 }

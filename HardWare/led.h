@@ -24,6 +24,7 @@ void Led_ShowStandby(void);
 void Led_ShowPause(void);
 void Led_ShowOverCurrent(void);
 void Led_ShowCharge(void);
+void Led_ShowLowBattery(void);
 
 void Led_ShowSpeedPattern(speed_level_t speed);
 void Led_StartSpeedSwitchAnim(speed_level_t speed);

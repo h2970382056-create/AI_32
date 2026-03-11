@@ -1,13 +1,43 @@
+# Keil build output
 Project/Objects/
 Project/Listings/
 
+# Keil user and local settings
 *.uvguix.*
-*.bak
-*.dep
-*.crf
-*.o
-*.d
+*.uvoptx
+*.uvopt
+
+# Build artifacts
 *.axf
+*.bin
+*.crf
+*.d
+*.dep
+*.elf
 *.hex
-*.htm
 *.iex
+*.lnp
+*.lst
+*.map
+*.o
+*.obj
+*.sct
+
+# Logs and reports
+*.build_log.htm
+*.htm
+*.log
+
+# Backup and temporary files
+*.bak
+*.tmp
+*.temp
+*.orig
+
+# Tool-generated metadata
+*.scvd
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
